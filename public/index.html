@@ -17,11 +17,6 @@
       <span aria-hidden="true">+</span> New chat
     </button>
     <nav class="conversation-nav" aria-label="Conversation">
-      <div class="nav-label">Conversation</div>
-      <a href="#chat" class="current-chat" aria-current="page">
-        <span class="chat-glyph" aria-hidden="true"></span>
-        <span id="conversation-title">New conversation</span>
-      </a>
       <div class="nav-label history-label">Saved chats</div>
       <div id="saved-chats" class="saved-chats"></div>
       <p id="history-note" class="history-note">Loading saved chats…</p>
@@ -40,9 +35,9 @@
       </div>
       <div class="topbar-actions">
         <select id="saved-chats-mobile" aria-label="Open saved chat"><option value="">History</option></select>
-        <span class="voice-indicator">
+        <button id="voice-pill" class="voice-indicator" type="button" title="Toggle English voice chat">
           <span class="voice-idle">English voice</span><span class="voice-on">Voice session active</span>
-        </span>
+        </button>
         <a class="mobile-action" href="/admin/queues" target="_blank" rel="noopener" aria-label="Open queue dashboard" title="Queue dashboard"><span class="queue-glyph" aria-hidden="true"></span></a>
         <button class="mobile-action" type="button" data-new-chat aria-label="New chat" title="New chat">+</button>
       </div>
@@ -92,6 +87,141 @@
       <form id="composer" class="composer" aria-label="Send a message">
         <textarea id="input" rows="1" aria-label="Message" placeholder="Message ASSIST…"></textarea>
         <div class="composer-actions">
+          <div class="plus-wrap">
+            <button id="plus-toggle" type="button" aria-label="Add files, connectors, and more" title="Add files, connectors, and more" aria-haspopup="menu" aria-expanded="false" aria-controls="plus-menu">
+              <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+                <path d="M8 3v10M3 8h10" />
+              </svg>
+            </button>
+            <input id="file-upload" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" hidden />
+            <div id="plus-menu" class="plus-menu" role="menu" aria-label="Add files, connectors, and more" hidden>
+              <div id="plus-main" class="plus-panel">
+                <button type="button" class="plus-item" role="menuitem" data-plus-action="upload">
+                  <span class="plus-icon" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M13.2 7.4l-5.6 5.6a3.2 3.2 0 1 1-4.5-4.5l5.9-5.9a2.1 2.1 0 1 1 3 3L6.1 11.5a1 1 0 0 1-1.5-1.4l5.3-5.3" />
+                    </svg>
+                  </span>
+                  <span class="plus-text">
+                    <strong>Add a file</strong>
+                    <small>Upload PDF, TXT, or MD (max 5 MB)</small>
+                  </span>
+                </button>
+                <button type="button" class="plus-item" role="menuitem" data-plus-panel="connectors">
+                  <span class="plus-icon" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M6 2.5v3M10 2.5v3M4 5.5h8v2a4 4 0 0 1-8 0v-2zM8 11.5v2.5" />
+                    </svg>
+                  </span>
+                  <span class="plus-text">
+                    <strong>Connectors</strong>
+                    <small>MongoDB, Gemini, Redis &amp; RAG</small>
+                  </span>
+                  <span class="plus-chevron" aria-hidden="true">›</span>
+                </button>
+                <button type="button" class="plus-item" role="menuitem" data-plus-panel="more">
+                  <span class="plus-icon" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+                      <circle cx="3.2" cy="8" r="1.35" />
+                      <circle cx="8" cy="8" r="1.35" />
+                      <circle cx="12.8" cy="8" r="1.35" />
+                    </svg>
+                  </span>
+                  <span class="plus-text">
+                    <strong>More</strong>
+                    <small>Export chat, copy, voice &amp; new chat</small>
+                  </span>
+                  <span class="plus-chevron" aria-hidden="true">›</span>
+                </button>
+              </div>
+
+              <div id="plus-connectors" class="plus-panel" hidden>
+                <button type="button" class="plus-back" data-plus-panel="main">‹ Connectors</button>
+                <div class="connector-item">
+                  <span class="connector-dot" aria-hidden="true"></span>
+                  <span class="plus-text">
+                    <strong>MongoDB</strong>
+                    <small>Orders &amp; saved chats</small>
+                  </span>
+                  <span class="connector-badge">Built-in</span>
+                </div>
+                <div class="connector-item">
+                  <span class="connector-dot" aria-hidden="true"></span>
+                  <span class="plus-text">
+                    <strong>Google Gemini</strong>
+                    <small>Chat, embeddings &amp; Live voice</small>
+                  </span>
+                  <span class="connector-badge">Built-in</span>
+                </div>
+                <a class="connector-item connector-link" href="/admin/queues" target="_blank" rel="noopener">
+                  <span class="connector-dot" aria-hidden="true"></span>
+                  <span class="plus-text">
+                    <strong>Redis / BullMQ</strong>
+                    <small>Open queue dashboard</small>
+                  </span>
+                  <span class="plus-chevron" aria-hidden="true">↗</span>
+                </a>
+                <button type="button" class="connector-item connector-link" data-plus-action="upload">
+                  <span class="connector-dot" aria-hidden="true"></span>
+                  <span class="plus-text">
+                    <strong>Document RAG</strong>
+                    <small>Index a PDF, TXT, or MD file</small>
+                  </span>
+                  <span class="plus-chevron" aria-hidden="true">+</span>
+                </button>
+              </div>
+
+              <div id="plus-more" class="plus-panel" hidden>
+                <button type="button" class="plus-back" data-plus-panel="main">‹ More</button>
+                <button type="button" class="plus-item" role="menuitem" data-plus-action="export">
+                  <span class="plus-icon" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M8 2.5v7.5M5 7l3 3 3-3M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1" />
+                    </svg>
+                  </span>
+                  <span class="plus-text">
+                    <strong>Export chat (.md)</strong>
+                    <small>Download current conversation</small>
+                  </span>
+                </button>
+                <button type="button" class="plus-item" role="menuitem" data-plus-action="copy-chat">
+                  <span class="plus-icon" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+                      <path d="M3 10.5a1.5 1.5 0 0 1-.5-1.1V3.5a1.5 1.5 0 0 1 1.5-1.5h5.9a1.5 1.5 0 0 1 1.1.5" />
+                    </svg>
+                  </span>
+                  <span class="plus-text">
+                    <strong>Copy conversation</strong>
+                    <small>Copy all messages to clipboard</small>
+                  </span>
+                </button>
+                <button type="button" class="plus-item" role="menuitem" data-plus-action="voice">
+                  <span class="plus-icon" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="6" y="2" width="4" height="7" rx="2" />
+                      <path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2" />
+                    </svg>
+                  </span>
+                  <span class="plus-text">
+                    <strong>Start voice chat</strong>
+                    <small>Talk in English with Gemini Live</small>
+                  </span>
+                </button>
+                <button type="button" class="plus-item" role="menuitem" data-plus-action="new-chat">
+                  <span class="plus-icon" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                      <path d="M8 3v10M3 8h10" />
+                    </svg>
+                  </span>
+                  <span class="plus-text">
+                    <strong>New chat</strong>
+                    <small>Start a fresh conversation</small>
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
           <button id="voice-toggle" type="button" aria-label="Start voice chat" title="Start voice chat">
             <span class="voice-icon" aria-hidden="true"></span>
           </button>

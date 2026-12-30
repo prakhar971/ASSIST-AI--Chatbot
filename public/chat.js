@@ -6,7 +6,15 @@ const composer = document.getElementById("composer");
 const input = document.getElementById("input");
 const sendBtn = document.getElementById("send");
 const voiceButton = document.getElementById("voice-toggle");
-const title = document.getElementById("conversation-title");
+const voicePill = document.getElementById("voice-pill");
+const plusToggle = document.getElementById("plus-toggle");
+const plusMenu = document.getElementById("plus-menu");
+const fileUpload = document.getElementById("file-upload");
+const plusPanels = {
+  main: document.getElementById("plus-main"),
+  connectors: document.getElementById("plus-connectors"),
+  more: document.getElementById("plus-more"),
+};
 const workspaceTitle = document.getElementById("workspace-title");
 const savedChats = document.getElementById("saved-chats");
 const historyNote = document.getElementById("history-note");
@@ -38,12 +46,35 @@ async function refreshHistory() {
     historyNote.textContent = "Your chats will appear here.";
     historyNote.hidden = list.length > 0;
     for (const item of list) {
+      const row = document.createElement("div");
+      row.className = "saved-chat-row";
+      if (item._id === conversationId) row.setAttribute("data-current", "");
+
       const button = document.createElement("button");
       button.type = "button";
+      button.className = "saved-chat-open";
       button.textContent = item.title;
+      button.title = item.title;
       if (item._id === conversationId) button.setAttribute("aria-current", "true");
       button.addEventListener("click", () => void openConversation(item._id));
-      savedChats.append(button);
+
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.className = "saved-chat-delete";
+      deleteButton.title = "Delete chat";
+      deleteButton.setAttribute("aria-label", `Delete chat: ${item.title}`);
+      deleteButton.innerHTML =
+        '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M2.5 4h11M6 4V2.75A.75.75 0 0 1 6.75 2h2.5a.75.75 0 0 1 .75.75V4M12.5 4l-.6 9.1a1 1 0 0 1-1 .9H5.1a1 1 0 0 1-1-.9L3.5 4M6.5 7v4M9.5 7v4"/>' +
+        "</svg>";
+      deleteButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        void removeConversation(item._id, deleteButton);
+      });
+
+      row.append(button, deleteButton);
+      savedChats.append(row);
+
       const option = document.createElement("option");
       option.value = item._id;
       option.textContent = item.title;
@@ -56,6 +87,29 @@ async function refreshHistory() {
       setStorageStatus("Saved chats are unavailable.");
     }
   }
+}
+
+async function removeConversation(id, button) {
+  button.disabled = true;
+  const deletingCurrent = id === conversationId;
+  const write = storageWrites.then(async () => {
+    try {
+      const response = await fetch(`/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!response.ok && response.status !== 404) throw new Error("Delete failed");
+      if (deletingCurrent && id === conversationId) {
+        resetChat();
+        updateConversationUrl();
+      } else {
+        setStorageStatus();
+      }
+    } catch {
+      button.disabled = false;
+      setStorageStatus("That chat could not be deleted from MongoDB.");
+    }
+  });
+  storageWrites = write;
+  await write;
+  if (write === storageWrites) void refreshHistory();
 }
 
 function updateConversationUrl(id) {
@@ -90,7 +144,6 @@ function persistMessage(message, method = "PUT", id = conversationId) {
 
 function updateTitle() {
   const name = messages[0]?.content.trim() || "New conversation";
-  title.textContent = name;
   workspaceTitle.textContent = name;
 }
 
@@ -333,8 +386,12 @@ for (const button of document.querySelectorAll("[data-prompt]")) {
 const voiceExample = document.querySelector("[data-voice-example]");
 const voiceSupported = !voiceButton.disabled;
 voiceExample.disabled = !voiceSupported;
+voicePill.disabled = !voiceSupported;
 voiceExample.addEventListener("click", () => {
   if (!voiceButton.hasAttribute("data-active")) voiceButton.click();
+});
+voicePill.addEventListener("click", () => {
+  voiceButton.click();
 });
 
 function resetChat(id = crypto.randomUUID()) {
@@ -342,7 +399,7 @@ function resetChat(id = crypto.randomUUID()) {
   conversation.abort();
   conversation = new AbortController();
   conversationId = id;
-  voiceButton.disabled = voiceExample.disabled = !voiceSupported;
+  voiceButton.disabled = voiceExample.disabled = voicePill.disabled = !voiceSupported;
   if (voiceSupported) document.getElementById("voice-status").textContent = "Microphone ready";
   document.getElementById("voice-timing").hidden = true;
   messages.length = 0;
@@ -358,7 +415,7 @@ async function openConversation(id) {
   resetChat(id);
   const { signal } = conversation;
   sendBtn.disabled = true;
-  voiceButton.disabled = voiceExample.disabled = true;
+  voiceButton.disabled = voiceExample.disabled = voicePill.disabled = true;
   setStorageStatus("Opening saved chat…");
   try {
     await storageWrites;
@@ -394,7 +451,7 @@ async function openConversation(id) {
   } finally {
     if (!signal.aborted) {
       sendBtn.disabled = false;
-      voiceButton.disabled = voiceExample.disabled = !voiceSupported;
+      voiceButton.disabled = voiceExample.disabled = voicePill.disabled = !voiceSupported;
       void refreshHistory();
     }
   }
@@ -414,3 +471,120 @@ mobileHistory.addEventListener("change", () => {
 const savedId = new URLSearchParams(location.search).get("chat");
 if (savedId) void openConversation(savedId);
 else void refreshHistory();
+
+// Composer "+" menu: Add a file (RAG upload), Connectors, More
+function showPlusPanel(name = "main") {
+  for (const [key, panel] of Object.entries(plusPanels)) {
+    panel.hidden = key !== name;
+  }
+}
+
+function setPlusMenuOpen(open) {
+  plusMenu.hidden = !open;
+  plusToggle.setAttribute("aria-expanded", String(open));
+  if (open) showPlusPanel("main");
+}
+
+function formatConversationMarkdown() {
+  return messages
+    .map((m) => `### ${m.role === "user" ? "You" : "ASSIST"}\n\n${m.content}`)
+    .join("\n\n");
+}
+
+async function uploadDocumentFile(file) {
+  if (!/\.(pdf|txt|md)$/i.test(file.name)) {
+    setStorageStatus("Upload a PDF, TXT, or MD file.");
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    setStorageStatus("File must be 5 MB or smaller.");
+    return;
+  }
+  setStorageStatus();
+  const { signal } = conversation;
+  const label = `Indexing ${file.name} · `;
+  const bubble = addPendingMessage(label + "Uploading…");
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await fetch("/documents", { method: "POST", body: form, signal });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Upload failed.");
+    const result = await waitForReply("/documents/" + encodeURIComponent(data.jobId), bubble, signal, label);
+    signal.throwIfAborted();
+    finishReply(bubble, `**Document added:** \`${file.name}\`\n${result}`);
+  } catch (error) {
+    if (!signal.aborted) {
+      finishReply(bubble, `Could not index \`${file.name}\`: ${error.message}`);
+    }
+  }
+}
+
+plusToggle.addEventListener("click", (event) => {
+  event.stopPropagation();
+  setPlusMenuOpen(plusMenu.hidden);
+});
+
+plusMenu.addEventListener("click", (event) => {
+  const panelBtn = event.target.closest("[data-plus-panel]");
+  if (panelBtn) {
+    showPlusPanel(panelBtn.dataset.plusPanel);
+    return;
+  }
+  const actionBtn = event.target.closest("[data-plus-action]");
+  if (!actionBtn) return;
+  const action = actionBtn.dataset.plusAction;
+  setPlusMenuOpen(false);
+  if (action === "upload") {
+    fileUpload.click();
+  } else if (action === "export") {
+    if (!messages.length) {
+      setStorageStatus("No messages in this chat to export.");
+      return;
+    }
+    const blob = new Blob([formatConversationMarkdown()], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "assist-chat.md";
+    link.click();
+    URL.revokeObjectURL(url);
+    setStorageStatus("Exported chat as assist-chat.md.");
+  } else if (action === "copy-chat") {
+    if (!messages.length) {
+      setStorageStatus("No messages in this chat to copy.");
+      return;
+    }
+    void navigator.clipboard.writeText(formatConversationMarkdown()).then(
+      () => setStorageStatus("Conversation copied to clipboard."),
+      () => setStorageStatus("Could not copy to clipboard."),
+    );
+  } else if (action === "voice") {
+    if (voiceSupported && !voiceButton.hasAttribute("data-active")) voiceButton.click();
+    else if (!voiceSupported) setStorageStatus("Voice chat is not available in this browser.");
+  } else if (action === "new-chat") {
+    resetChat();
+    updateConversationUrl();
+    void refreshHistory();
+    input.focus();
+  }
+});
+
+fileUpload.addEventListener("change", () => {
+  const [file] = fileUpload.files ?? [];
+  fileUpload.value = "";
+  if (file) void uploadDocumentFile(file);
+});
+
+document.addEventListener("click", (event) => {
+  if (!plusMenu.hidden && !event.target.closest(".plus-wrap")) {
+    setPlusMenuOpen(false);
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !plusMenu.hidden) {
+    setPlusMenuOpen(false);
+    plusToggle.focus();
+  }
+});

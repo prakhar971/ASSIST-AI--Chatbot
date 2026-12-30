@@ -212,17 +212,36 @@ export function setupVoiceChat({ addMessage, addEditableVoiceMessage, messages, 
     const socket = current.socket;
     const responses = await Promise.all(calls.map(async ({ id, name, args }) => {
       if (!id) return;
-      if (name !== "get_order_status") return { id, name, response: { error: "Unknown tool." } };
+      if (name !== "get_order_status" && name !== "search_documents") {
+        return { id, name, response: { error: "Unknown tool." } };
+      }
       const request = new AbortController();
       current.toolCalls.set(id, request);
       try {
-        const response = await fetch("/voice/orders/" + encodeURIComponent(args?.orderNumber ?? "invalid"), {
-          signal: AbortSignal.any([request.signal, AbortSignal.timeout(5_000)]),
-        });
+        const response = name === "get_order_status"
+          ? await fetch("/voice/orders/" + encodeURIComponent(args?.orderNumber ?? "invalid"), {
+              signal: AbortSignal.any([request.signal, AbortSignal.timeout(5_000)]),
+            })
+          : await fetch("/voice/search", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ query: typeof args?.query === "string" ? args.query : "" }),
+              signal: AbortSignal.any([request.signal, AbortSignal.timeout(8_000)]),
+            });
         const result = await response.json();
         if (!request.signal.aborted) return { id, name, response: result };
       } catch {
-        if (!request.signal.aborted) return { id, name, response: { error: "Order lookup is temporarily unavailable." } };
+        if (!request.signal.aborted) {
+          return {
+            id,
+            name,
+            response: {
+              error: name === "get_order_status"
+                ? "Order lookup is temporarily unavailable."
+                : "Document search is temporarily unavailable.",
+            },
+          };
+        }
       } finally {
         if (current.toolCalls.get(id) === request) current.toolCalls.delete(id);
       }

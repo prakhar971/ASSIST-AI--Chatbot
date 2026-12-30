@@ -4,6 +4,8 @@ import { embed } from "ai";
 // Tool for making a fingerprint (hash) of text
 import { createHash } from "node:crypto";
 
+const DEFAULT_MIN_SCORE = Number(process.env.RAG_MIN_SCORE ?? 0.62);
+
 // server.js calls this and passes in the Gemini setup
 export function createRag(google, uri = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/assist") {
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 2_000 });
@@ -61,12 +63,13 @@ export function createRag(google, uri = process.env.MONGODB_URI || "mongodb://12
       return docs.length;
     },
 
-    async search(question, abortSignal, limit = 4) {
+    async search(question, abortSignal, limit = 4, minScore = DEFAULT_MIN_SCORE) {
       if (!(await chunks.findOne({}, { projection: { _id: 1 } }))) return [];
       const query = await toVector(`task: question answering | query: ${question}`, abortSignal);
       const all = await chunks.find({}).toArray();
       return all
         .map(({ source, text, embedding }) => ({ source, text, score: cosine(query, embedding) }))
+        .filter(({ score }) => score >= minScore)
         .sort((a, b) => b.score - a.score)
         .slice(0, limit);
     },

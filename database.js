@@ -111,6 +111,15 @@ export function createDatabase(uri = process.env.MONGODB_URI || "mongodb://127.0
       }, { upsert: true });
       if (result.modifiedCount) await refreshTitle(conversationId);
     },
+    async deleteConversation(id) {
+      await connect();
+      const [conversationResult] = await Promise.all([
+        conversations.deleteOne({ _id: id }),
+        messages.deleteMany({ conversationId: id }),
+        summaries.deleteMany({ conversationId: id }),
+      ]);
+      return conversationResult.deletedCount > 0;
+    },
     async saveSummary(conversationId, id, content) {
       await connect();
       await touchConversation(conversationId);
